@@ -18,6 +18,11 @@ export default defineConfig(async ({ mode }) => {
   }
 
   return {
+    resolve: {
+      alias: {
+        '@': '/src',
+      },
+    },
     plugins,
     envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
     define: processEnvDefines,

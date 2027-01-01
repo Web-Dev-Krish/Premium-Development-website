@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Project Estimate Calculator</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@1&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  :root { --bg:#FBFAF8; --ink:#111; --muted:#6B6963; --line:#E5E3DE; --card:#fff; --accent:#3B3BEF;
+    color-scheme:light; box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px); }
+  html { scroll-padding-top:env(safe-area-inset-top,0px); }
+  body { background:var(--bg); color:var(--ink); font-family:'Inter',system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif; -webkit-font-smoothing:antialiased; }
+  .serif { font-family:'Instrument Serif',Georgia,serif; font-style:italic; font-weight:400; }
+  .mono { font-family:'JetBrains Mono',ui-monospace,Menlo,monospace; font-size:.66rem; letter-spacing:.08em; text-transform:uppercase; }
+  .muted { color:var(--muted); }
+  .num { font-variant-numeric:tabular-nums; letter-spacing:-0.03em; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:24px; }
+  .inner { border:1px solid var(--line); border-radius:18px; background:var(--bg); }
+
+  .dd { position:relative; }
+  .dd-btn { width:100%; display:flex; align-items:center; justify-content:space-between; gap:.75rem; min-height:58px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:.6rem .9rem; font:inherit; text-align:left; cursor:pointer; transition:border-color .12s; }
+  .dd-btn:hover, .dd.open .dd-btn { border-color:var(--ink); }
+  .dd-btn:focus-visible, .dd-item:focus-visible, .cta:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .dd-btn b { display:block; font-weight:600; font-size:.95rem; line-height:1.25; }
+  .dd-btn small { display:block; font-size:.78rem; color:var(--muted); margin-top:1px; }
+  .dd-btn svg { flex:none; transition:transform .12s; }
+  .dd.open .dd-btn svg { transform:rotate(180deg); }
+  .dd-menu { display:none; position:absolute; left:0; right:0; top:calc(100% + 6px); z-index:30; max-height:min(340px,60vh); overflow-y:auto; background:var(--card); border:1px solid var(--ink); border-radius:14px; box-shadow:0 14px 34px rgba(0,0,0,.12); }
+  .dd.open .dd-menu { display:block; }
+  .dd-item { width:100%; display:flex; align-items:center; justify-content:space-between; gap:.75rem; padding:.7rem .9rem; background:transparent; border:0; border-top:1px solid var(--line); font:inherit; text-align:left; cursor:pointer; }
+  .dd-item:first-child { border-top:0; }
+  .dd-item:hover { background:var(--bg); }
+  .dd-item[aria-selected="true"] { background:var(--bg); }
+  .dd-item b { font-weight:600; font-size:.92rem; display:block; }
+  .dd-item small { font-size:.78rem; color:var(--muted); display:block; }
+  .mark { width:20px; height:20px; border:1px solid #CFCCC5; border-radius:50%; flex:none; position:relative; }
+  .multi .mark { border-radius:6px; }
+  .dd-item[aria-selected="true"] .mark { background:var(--accent); border-color:var(--accent); }
+  .dd-item[aria-selected="true"] .mark::after { content:""; position:absolute; left:6px; top:2.5px; width:5px; height:9px; border:solid #fff; border-width:0 2px 2px 0; transform:rotate(45deg); }
+
+  .rule { border-top:1px solid var(--line); margin-top:1rem; padding-top:1rem; }
+  .bul { list-style:none; padding:0; margin:0; }
+  .bul li { position:relative; padding-left:1.4rem; font-size:.88rem; line-height:1.35; }
+  .bul li::before { content:""; position:absolute; left:3px; top:.28em; width:5px; height:9px; border:solid var(--accent); border-width:0 2px 2px 0; transform:rotate(45deg); }
+  .bul li.row { display:flex; justify-content:space-between; gap:1rem; }
+  .pill { border:1px solid var(--line); background:var(--card); border-radius:999px; padding:.3rem .7rem; font-size:.8rem; }
+  .pill.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .dd-item:disabled { cursor:default; opacity:.7; }
+  .dd-item:disabled:hover { background:transparent; }
+  .dd-item:disabled[aria-selected="true"] .mark { background:var(--ink); border-color:var(--ink); }
+  .est { background:var(--ink); color:#fff; border-radius:18px; }
+  .est .muted { color:#A9A69F; }
+  .cta { display:inline-flex; align-items:center; justify-content:center; gap:.5rem; background:var(--ink); color:#fff; border:1px solid var(--ink); border-radius:999px; padding:.9rem 1.5rem; font:inherit; font-weight:600; cursor:pointer; transition:background .12s, color .12s; }
+  .cta:hover { background:var(--card); color:var(--ink); }
+  @media (prefers-reduced-motion: reduce) { * { transition:none !important; } }
+</style>
+</head>
+<body>
+
+<script>
+/* ============ EDIT THIS BLOCK TO CHANGE CONTENT ============ */
+var ALL = ['web', 'mobile', 'saas'];
+var CONFIG = {
+  currencies: {
+    USD: { symbol: '$', locale: 'en-US', rate: 1 },
+    INR: { symbol: '₹', locale: 'en-IN', rate: 92 }
+  },
+  currency: 'USD',
+  rangePercent: 10,                       // estimate shown as price ±10%
+  cta: { label: 'Book a free strategy call', href: '' },  // put your booking link in href
+  scopes: [
+    { id: 's1', name: 'Starter',    note: 'MVP / Basic. Proves your idea and gets you to launch.',         mult: 1.0 },
+    { id: 's2', name: 'Growing',    note: 'Standard. Built for steady growth and more users.',             mult: 1.3 },
+    { id: 's3', name: 'Enterprise', note: 'Highly scalable. Heavy traffic, large teams, high reliability.', mult: 1.7 }
+  ],
+  /* tiers: what each plan adds (each plan builds on the one before it) */
+  services: [
+    { id: 'web', name: 'Web Application', note: 'Runs in any browser', price: 2397, tiers: {
+        s1: ['Responsive design for phone and desktop', 'Up to 5 core pages', 'Contact or lead form', 'Basic SEO and fast loading', 'Hosting setup and launch', '30 days of bug-fix support'],
+        s2: ['Up to 15 pages', 'Email notifications', 'Analytics and reporting', 'Performance tuning', '60 days of support'],
+        s3: ['Unlimited pages and user roles', 'Advanced security and backups', 'Load-tested for high traffic', 'Priority support and SLA'] } },
+    { id: 'mobile', name: 'Mobile App', note: 'iPhone and Android', price: 3997, tiers: {
+        s1: ['iPhone and Android from one codebase', 'Up to 5 core screens', 'Clean, modern design', 'App Store and Play Store submission', '30 days of bug-fix support'],
+        s2: ['Up to 15 screens', 'Email and in-app notifications', 'Analytics and crash reporting', '60 days of support'],
+        s3: ['Unlimited screens and user roles', 'Advanced security and backups', 'Load-tested for high traffic', 'Priority support and SLA'] } },
+    { id: 'saas', name: 'SaaS / Custom Software', note: 'Subscription product or bespoke tool', price: 6397, tiers: {
+        s1: ['Core product with one main workflow', 'Simple dashboard', 'Secure cloud hosting', 'Basic reporting', '30 days of bug-fix support'],
+        s2: ['Multiple user roles and teams', 'Email notifications', 'Analytics and reporting', '60 days of support'],
+        s3: ['Scalable cloud setup', 'Advanced security and audit log', 'Load-tested for high traffic', 'Priority support and SLA'] } }
+  ],
+  /* addons: applies = which services can pick it; from = plan where it becomes included free */
+  addons: [
+    { id: 'auth',    name: 'Login & sign up',            note: 'Secure accounts for your users',          price: 797, applies: ALL,                from: { web: 's2', mobile: 's2', saas: 's2' } },
+    { id: 'pay',     name: 'Payment gateway',            note: 'Sell and take card payments',             price: 1197, applies: ALL,                from: { web: 's2', mobile: 's2', saas: 's2' } },
+    { id: 'admin',   name: 'Admin dashboard (CMS)',      note: 'Your team manages content, no developer', price: 957, applies: ALL,                from: { web: 's2', mobile: 's2', saas: 's2' } },
+    { id: 'push',    name: 'Push notifications',         note: 'Alerts straight to phones',               price: 647,  applies: ['mobile', 'saas'], from: { mobile: 's2' } },
+    { id: 'offline', name: 'Offline mode',               note: 'Keeps working without internet',          price: 797, applies: ['web', 'mobile'],  from: { mobile: 's3' } },
+    { id: 'tenant',  name: 'Multi-company support',      note: 'Many companies, private data each',       price: 1997, applies: ALL,                from: { saas: 's3' } },
+    { id: 'subs',    name: 'Subscription billing',       note: 'Monthly or yearly plans for customers',   price: 1437, applies: ALL,                from: { saas: 's3' } },
+    { id: 'connect', name: 'Connect your tools',         note: 'CRM, email, spreadsheets and more',       price: 957, applies: ALL,                from: { web: 's3', mobile: 's3', saas: 's3' } },
+    { id: 'ai',      name: 'AI assistant inside',        note: 'Smart helper trained on your content',    price: 1597, applies: ALL }
+  ]
+};
+/* =========================================================== */
+</script>
+
+<main class="mx-auto max-w-4xl px-4 sm:px-6 py-8 sm:py-14">
+  <section class="panel p-5 sm:p-8" aria-label="Project estimate calculator">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <p class="mono muted flex items-center gap-2"><span style="width:6px;height:6px;border-radius:50%;background:var(--accent);display:inline-block"></span>Estimate</p>
+        <h1 class="mt-3 text-3xl sm:text-4xl font-semibold leading-tight tracking-tight">What will your <span class="serif">project</span> cost?</h1>
+      </div>
+      <div class="flex items-center gap-2">
+        <div class="flex items-center rounded-full border" style="border-color:var(--line);padding:3px;background:var(--card)" role="group" aria-label="Currency">
+          <button type="button" id="currencyUSD" class="pill on" style="border:0;cursor:pointer;padding:.35rem .65rem" aria-pressed="true">USD</button>
+          <button type="button" id="currencyINR" class="pill" style="border:0;cursor:pointer;padding:.35rem .65rem" aria-pressed="false">INR</button>
+        </div>
+        <span class="mono muted hidden sm:inline" style="border:1px solid var(--line);border-radius:999px;padding:.4rem .75rem">Updates as you choose</span>
+      </div>
+    </div>
+
+    <div class="inner mt-6 p-4 sm:p-5 grid md:grid-cols-3 gap-4">
+      <div><span class="mono muted block mb-2" id="l-svc">1. What are you building?</span><div class="dd" id="dd-svc" data-l="l-svc"></div></div>
+      <div><span class="mono muted block mb-2" id="l-scope">2. How big is it?</span><div class="dd" id="dd-scope" data-l="l-scope"></div></div>
+      <div><span class="mono muted block mb-2" id="l-add">3. Extra features</span><div class="dd multi" id="dd-add" data-l="l-add"></div></div>
+    </div>
+
+    <div class="mt-4 grid md:grid-cols-[1fr_minmax(0,300px)] gap-4 items-start" aria-live="polite">
+      <div class="inner p-4 sm:p-5 order-2 md:order-1">
+        <div class="grid grid-cols-3 gap-3">
+          <div><div class="mono muted">Base</div><div class="font-semibold text-lg mt-1 num" id="sBase"></div><div class="muted text-xs mt-1" id="sBaseN"></div></div>
+          <div><div class="mono muted">Extras</div><div class="font-semibold text-lg mt-1 num" id="sAdd"></div><div class="muted text-xs mt-1" id="sAddN"></div></div>
+          <div><div class="mono muted">Size</div><div class="font-semibold text-lg mt-1 num" id="sMult"></div><div class="muted text-xs mt-1" id="sMultN"></div></div>
+        </div>
+        <div class="rule">
+          <div class="font-semibold" id="planTitle"></div>
+          <p class="muted text-xs mt-1" id="planSub"></p>
+          <ul class="bul mt-3 grid sm:grid-cols-2 gap-x-6 gap-y-2" id="inc"></ul>
+        </div>
+        <div class="rule" id="extrasBox" hidden><div class="mono muted mb-2">Your extras</div><ul class="bul grid gap-2" id="ext"></ul></div>
+      </div>
+      <div class="est p-5 order-1 md:order-2 md:sticky md:top-4">
+        <div class="mono muted">Estimated investment</div>
+        <div class="num font-semibold text-3xl sm:text-4xl leading-tight mt-2 break-words"><span id="low"></span> – <span id="high"></span></div>
+      </div>
+    </div>
+
+    <div class="mt-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <p class="muted text-sm" id="ctaMsg" role="status">Estimate only. We confirm a fixed quote after a free call.</p>
+      <button type="button" class="cta w-full sm:w-auto" id="cta"><span id="ctaLabel"></span>
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4"/></svg></button>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  var C = CONFIG, $ = function (id) { return document.getElementById(id); };
+  var currency = C.currency;
+  var fmt = function (n) { var cur = C.currencies[currency]; return cur.symbol + Math.round(n * cur.rate).toLocaleString(cur.locale); };
+  var setCurrency = function (code) {
+    currency = code;
+    C.currency = code;
+    $('currencyUSD').classList.toggle('on', code === 'USD');
+    $('currencyINR').classList.toggle('on', code === 'INR');
+    $('currencyUSD').setAttribute('aria-pressed', code === 'USD');
+    $('currencyINR').setAttribute('aria-pressed', code === 'INR');
+    update();
+  };
+  var esc = function (s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); };
+  var chev = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 5l5 5 5-5"/></svg>';
+  var all = [], NOTE = 'Estimate only. We confirm a fixed quote after a free call.';
+
+  function Dropdown(root, o) {
+    var multi = !!o.multi, items = o.items || [], sel = new Set(o.initial || []), locked = new Set();
+    var btn = document.createElement('button'), menu = document.createElement('div');
+    btn.type = 'button'; btn.className = 'dd-btn';
+    btn.setAttribute('aria-haspopup', 'listbox'); btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-labelledby', root.dataset.l);
+    menu.className = 'dd-menu'; menu.setAttribute('role', 'listbox'); if (multi) menu.setAttribute('aria-multiselectable', 'true');
+    root.appendChild(btn); root.appendChild(menu);
+
+    var pick = function () { return items.filter(function (i) { return sel.has(i.id) && !locked.has(i.id); }); };
+    var focusables = function () { return Array.prototype.slice.call(menu.querySelectorAll('.dd-item:not(:disabled)')); };
+
+    function render() {
+      var st = menu.scrollTop;
+      menu.innerHTML = items.map(function (it) {
+        var lk = locked.has(it.id);
+        var right = lk ? 'Included' : (it.price != null ? (multi ? '+' : '') + fmt(it.price) : it.mult.toFixed(1) + 'x');
+        return '<button type="button" class="dd-item" role="option" data-id="' + esc(it.id) + '"' + (lk ? ' disabled' : '') + ' aria-selected="' + (lk || sel.has(it.id)) + '">' +
+          '<span><b>' + esc(it.name) + '</b><small>' + esc(it.note) + '</small></span><span class="flex items-center gap-3"><span class="num font-semibold text-sm">' + right + '</span>' +
+          (multi ? '<span class="mark"></span>' : '') + '</span></button>';
+      }).join('');
+      menu.scrollTop = st;
+      var p = pick(), t, s;
+      if (multi) {
+        var selectedAll = Array.from(sel);
+        var includedSelected = items.filter(function (i) { return locked.has(i.id) && selectedAll.indexOf(i.id) > -1; });
+        if (items.length === locked.size) { t = 'All extras included'; s = 'Nothing more to add'; }
+        else if (p.length || includedSelected.length) {
+          var parts = [];
+          if (p.length) parts.push(p.length + ' selected');
+          if (includedSelected.length) parts.push(includedSelected.length + ' included');
+          t = parts.join(' · ');
+          s = p.length ? '+' + fmt(p.reduce(function (a, i) { return a + i.price; }, 0)) : 'Included in this plan';
+        }
+        else { t = 'None selected'; s = locked.size ? locked.size + ' already included' : 'Optional'; }
+      } else { t = p[0].name; s = p[0].price != null ? 'From ' + fmt(p[0].price) : p[0].mult.toFixed(1) + 'x price'; }
+      btn.innerHTML = '<span><b>' + esc(t) + '</b><small>' + esc(s) + '</small></span>' + chev;
+    }
+    function open(f) {
+      all.forEach(function (d) { if (d !== api) d.close(); });
+      root.classList.add('open'); btn.setAttribute('aria-expanded', 'true');
+      if (f) { var l = focusables(); (l.filter(function (e) { return e.getAttribute('aria-selected') === 'true'; })[0] || l[0] || btn).focus(); }
+    }
+    function close() { root.classList.remove('open'); btn.setAttribute('aria-expanded', 'false'); }
+    var api = {
+      close: close, root: root, selected: pick,
+      _selectedAll: function () { return Array.from(sel); },
+      setItems: function (list, lockedIds) {
+        items = list; locked = new Set(lockedIds);
+        var ids = items.map(function (i) { return i.id; });
+        // Keep previously selected extras when they become included at a higher plan.
+        // Locked/included items remain selected visually but are excluded from the paid total.
+        sel = new Set(Array.from(sel).filter(function (id) { return ids.indexOf(id) > -1; }));
+        render();
+      }
+    };
+
+    btn.addEventListener('click', function () { root.classList.contains('open') ? close() : open(false); });
+    btn.addEventListener('keydown', function (e) { if (e.key === 'ArrowDown') { e.preventDefault(); open(true); } });
+    menu.addEventListener('click', function (e) {
+      var el = e.target.closest('.dd-item'); if (!el || el.disabled) return;
+      var id = el.dataset.id;
+      if (multi) { sel.has(id) ? sel.delete(id) : sel.add(id); } else { sel = new Set([id]); close(); btn.focus(); }
+      render(); o.onChange();
+      if (multi) { var again = menu.querySelector('[data-id="' + id + '"]'); if (again && !again.disabled) again.focus(); }
+    });
+    menu.addEventListener('keydown', function (e) {
+      var l = focusables(), i = l.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown') { e.preventDefault(); (l[i + 1] || l[0]).focus(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); (l[i - 1] || l[l.length - 1]).focus(); }
+      else if (e.key === 'Escape') { close(); btn.focus(); }
+      else if (e.key === 'Tab') { close(); }
+    });
+    render(); all.push(api); return api;
+  }
+
+  var scopeIds = C.scopes.map(function (s) { return s.id; });
+  var includedAt = function (a, svc) { var t = a.from && a.from[svc.id]; return t ? scopeIds.indexOf(t) : 99; };
+  var dSvc, dScope, dAdd;
+
+  function update() {
+    var svc = dSvc.selected()[0], sc = dScope.selected()[0], idx = scopeIds.indexOf(sc.id);
+    var list = C.addons.filter(function (a) { return a.applies.indexOf(svc.id) > -1; });
+    dAdd.setItems(list, list.filter(function (a) { return includedAt(a, svc) <= idx; }).map(function (a) { return a.id; }));
+    var adds = dAdd.selected();
+    var addTotal = adds.reduce(function (s, a) { return s + a.price; }, 0);
+    var total = (svc.price + addTotal) * sc.mult, r10 = function (n) { return Math.round(n / 10) * 10; };
+    var lo = 1 - C.rangePercent / 100, hi = 1 + C.rangePercent / 100;
+
+    $('sBase').textContent = fmt(svc.price); $('sBaseN').textContent = svc.name;
+    $('sAdd').textContent = fmt(addTotal); $('sAddN').textContent = adds.length + (adds.length === 1 ? ' feature' : ' features');
+    $('sMult').textContent = '×' + sc.mult.toFixed(1); $('sMultN').textContent = sc.name;
+    $('low').textContent = fmt(r10(total * lo)); $('high').textContent = fmt(r10(total * hi));
+
+    var inc = (svc.tiers[sc.id] || []).concat(list.filter(function (a) { return a.from && a.from[svc.id] === sc.id; }).map(function (a) { return a.name; }));
+    $('planTitle').textContent = svc.name + ' · ' + sc.name + ' plan';
+    $('planSub').textContent = idx ? 'Everything in ' + C.scopes[idx - 1].name + ', plus:' : 'Included in your starting price:';
+    $('inc').innerHTML = inc.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('');
+    var selectedAll = dAdd._selectedAll();
+    var includedSelected = list.filter(function (a) {
+      return selectedAll.indexOf(a.id) > -1 && includedAt(a, svc) <= idx;
+    });
+    var visibleExtras = includedSelected.map(function (a) {
+      return '<li class="row"><span>' + esc(a.name) + '</span><span class="muted font-semibold">Included</span></li>';
+    }).concat(adds.map(function (a) {
+      return '<li class="row"><span>' + esc(a.name) + '</span><span class="num font-semibold">+' + fmt(a.price) + '</span></li>';
+    }));
+    $('extrasBox').hidden = !visibleExtras.length;
+    $('ext').innerHTML = visibleExtras.join('');
+    $('ctaMsg').textContent = NOTE;
+  }
+
+  $('currencyUSD').addEventListener('click', function () { setCurrency('USD'); });
+  $('currencyINR').addEventListener('click', function () { setCurrency('INR'); });
+
+  dSvc = Dropdown($('dd-svc'), { items: C.services, initial: [C.services[0].id], onChange: update });
+  dScope = Dropdown($('dd-scope'), { items: C.scopes, initial: [C.scopes[0].id], onChange: update });
+  dAdd = Dropdown($('dd-add'), { multi: true, onChange: update });
+  $('ctaLabel').textContent = C.cta.label;
+  document.addEventListener('click', function (e) { all.forEach(function (d) { if (!d.root.contains(e.target)) d.close(); }); });
+  $('cta').addEventListener('click', function () {
+    if (C.cta.href) { window.open(C.cta.href, '_blank', 'noopener'); return; }
+    $('ctaMsg').textContent = 'Thanks. We saved your estimate of ' + $('low').textContent + ' to ' + $('high').textContent + ' and will reply within one business day.';
+  });
+  update();
+})();
+</script>
+</body>
+</html>
